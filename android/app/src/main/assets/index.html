@@ -1,0 +1,813 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <title>AURA — Soundscape Blender & Smart Alarm</title>
+
+  <link rel="manifest" href="manifest.json">
+  <meta name="theme-color" content="#07090e">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="icon" type="image/svg+xml" href="logo.svg">
+  <link rel="apple-touch-icon" href="logo.svg">
+
+  <link rel="stylesheet" href="index.css">
+</head>
+<body>
+  <!-- Generative Ambient Particle Canvas -->
+  <canvas id="bg-canvas"></canvas>
+
+  <!-- Sunrise Wake Fullscreen Lamp Layer -->
+  <div id="sunrise-backdrop" class="sunrise-backdrop">
+    <div class="sunrise-hud" id="sunrise-hud" style="display:none;">
+      <div class="sunrise-hud-badge" id="sunrise-hud-badge">Wake-Up Light • Sunrise in 5m</div>
+      <button type="button" class="btn-sunrise-stop-preview" id="btn-stop-light-preview" style="display:none;">Close Light Preview</button>
+    </div>
+  </div>
+
+  <!-- Main Adaptive Shell (2-Column Cockpit on Tablet Landscape, Clean Stack on Portrait/Phone) -->
+  <div id="app-shell" class="app-shell">
+
+    <!-- Top Status & Live Clock Bar -->
+    <header class="top-bar">
+      <div class="brand-cluster">
+        <div class="brand-mark">
+          <img src="logo.svg" alt="AURA" width="34" height="34">
+        </div>
+        <div>
+          <h1 class="brand-title">AURA</h1>
+          <div class="brand-sub">Ambient Soundscape &amp; Alarm</div>
+        </div>
+      </div>
+
+      <button type="button" class="header-clock-cluster" id="btn-header-clock" title="Tap to view or set Alarms">
+        <div class="header-clock" id="header-clock">12:00 PM</div>
+        <div class="header-next-alarm" id="header-next-alarm">No active alarm</div>
+      </button>
+
+      <div class="header-actions">
+        <button class="btn-icon-pill btn-topbar-alarm" id="btn-topbar-alarm" type="button" title="Alarms">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="13" r="8"></circle>
+            <polyline points="12 9 12 13 14.5 15"></polyline>
+            <path d="M5 3 2 6m20 0-3-3"></path>
+          </svg>
+          <span>Alarms</span>
+          <em class="topbar-alarm-count" id="topbar-alarm-count" style="display:none;">0</em>
+        </button>
+        <button class="btn-icon-pill" id="btn-theme-cycle" type="button" title="Switch Appearance: Dark / OLED Dim / Light">
+          <svg id="theme-icon-svg" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="4"></circle>
+            <path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32l1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41m11.32-11.32l1.41-1.41"></path>
+          </svg>
+          <span id="theme-cycle-label">Dark</span>
+        </button>
+        <button class="btn-icon-pill" id="btn-nightstand" type="button" title="Enter Nightstand Bedside Clock Mode">
+          <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+          </svg>
+          <span>Nightstand</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Dashboard Grid -->
+    <main class="dashboard-grid">
+
+      <!-- LEFT PANE: Radial Sound Blender + Transport + 4-Across Presets -->
+      <section class="pane pane-blender glass-card">
+
+        <!-- Radial Vector Sound Pad -->
+        <div class="blender-stage" id="blender-stage">
+          <div class="radial-track" id="radial-track">
+            <canvas id="mixer-canvas"></canvas>
+
+            <!-- Shadowy Recessed Center Socket (tapping centers the orb; wordless & self-explanatory) -->
+            <button type="button" class="center-orb-socket" id="btn-center-orb" aria-label="Center sound orb">
+              <span class="center-socket-dot"></span>
+            </button>
+
+            <!-- 6 Perimeter Sound Nodes (Angles synced with AudioEngine) -->
+            <div class="sound-node node-white" data-sound="white" data-index="0">
+              <div class="node-icon">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 12h2m4-6v12m4-9v6m4-10v14m2-7h1"/></svg>
+              </div>
+              <div class="node-label">White</div>
+            </div>
+
+            <div class="sound-node node-pink" data-sound="pink" data-index="1">
+              <div class="node-icon">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3c.5 4 3.5 7 7.5 7.5-4 .5-7 3.5-7.5 7.5-.5-4-3.5-7-7.5-7.5 4-.5 7-3.5 7.5-7.5z"/></svg>
+              </div>
+              <div class="node-label">Pink</div>
+            </div>
+
+            <div class="sound-node node-brown" data-sound="brown" data-index="2">
+              <div class="node-icon">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 16c2.5-3 5.5-3 8 0s5.5 3 8 0 3-2 4-1"/><path d="M2 11c2.5-3 5.5-3 8 0s5.5 3 8 0 3-2 4-1"/></svg>
+              </div>
+              <div class="node-label">Brown</div>
+            </div>
+
+            <div class="sound-node node-rain" data-sound="rain" data-index="3">
+              <div class="node-icon">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 13v8m-4-6v6m-4-8v8M20 15.58A5 5 0 0 0 18 7h-1.26A8 8 0 1 0 4 15.25"/></svg>
+              </div>
+              <div class="node-label">Rain</div>
+            </div>
+
+            <div class="sound-node node-wind" data-sound="wind" data-index="4">
+              <div class="node-icon">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M9.59 4.59A2 2 0 1 1 11 8H2m10.59 11.41A2 2 0 1 0 14 16H2m15.73-8.27A2.5 2.5 0 1 1 19.5 12H2"/></svg>
+              </div>
+              <div class="node-label">Wind</div>
+            </div>
+
+            <div class="sound-node node-ocean" data-sound="ocean" data-index="5">
+              <div class="node-icon">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12c2-2.5 4.5-2.5 6.5 0s4.5 2.5 6.5 0 4.5-2.5 7 0"/><path d="M2 17c2-2.5 4.5-2.5 6.5 0s4.5 2.5 6.5 0 4.5-2.5 7 0"/></svg>
+              </div>
+              <div class="node-label">Ocean</div>
+            </div>
+
+            <!-- Single Draggable Vector Orb -->
+            <div class="blender-handle" id="blender-handle" role="slider" aria-label="Soundscape Blend Orb">
+              <div class="orb-core"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Embedded Per-Sound Profile Drawer (Appears right below diagram when you tap any of the 6 sound icons!) -->
+        <div class="node-profile-popover" id="node-profile-popover" style="display:none;">
+          <div class="node-popover-header">
+            <div class="node-popover-title-wrap">
+              <span class="node-popover-dot" id="node-popover-dot"></span>
+              <span class="node-popover-title" id="node-popover-title">Ocean Waves</span>
+            </div>
+            <div class="node-popover-actions">
+              <button type="button" class="btn-mute-channel" id="node-popover-mute">On</button>
+              <button type="button" class="node-popover-close" id="node-popover-close" aria-label="Close sound profile">&times;</button>
+            </div>
+          </div>
+          <div class="node-popover-slider-row">
+            <div class="slider-header">
+              <span id="node-popover-param-label">Wave Tempo</span>
+              <span class="slider-val" id="node-popover-param-val">Calm Swell</span>
+            </div>
+            <input type="range" id="node-popover-slider" class="aura-slider" min="10" max="150" value="65">
+          </div>
+        </div>
+
+        <!-- Compact Narrow Master Transport & Volume Bubble -->
+        <div class="transport-bar">
+          <div class="play-ring-wrap">
+            <svg class="timer-ring-svg" viewBox="0 0 72 72">
+              <circle class="timer-ring-bg" cx="36" cy="36" r="32"></circle>
+              <circle class="timer-ring-fg" id="sleep-timer-ring" cx="36" cy="36" r="32"></circle>
+            </svg>
+            <button class="btn-play" id="btn-play" aria-label="Play or Pause Soundscape">
+              <svg id="icon-play" viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><polygon points="7,5 20,12 7,19"></polygon></svg>
+              <svg id="icon-pause" viewBox="0 0 24 24" width="20" height="20" fill="currentColor" style="display:none;"><rect x="6" y="5" width="4.5" height="14" rx="1.5"></rect><rect x="13.5" y="5" width="4.5" height="14" rx="1.5"></rect></svg>
+            </button>
+          </div>
+
+          <div class="volume-control-block">
+            <div class="volume-label-row">
+              <span class="label-caps">Master Output</span>
+              <span class="volume-pct" id="volume-pct">75%</span>
+            </div>
+            <input type="range" id="volume-slider" class="aura-slider" min="0" max="100" value="75">
+          </div>
+        </div>
+
+        <!-- Quick Recall & Save Mix Presets (Just below Master Output, 4 Across) -->
+        <div class="presets-block">
+          <div class="presets-header">
+            <span class="label-caps">Mix Presets</span>
+            <span class="hint-micro">Tap to load &bull; Hold to save</span>
+          </div>
+          <div class="presets-row">
+            <button class="btn-preset" data-preset="1" id="preset-1" type="button">
+              <span class="preset-name" id="preset-name-1">Ocean + Brown</span>
+            </button>
+            <button class="btn-preset" data-preset="2" id="preset-2" type="button">
+              <span class="preset-name" id="preset-name-2">Night Rain</span>
+            </button>
+            <button class="btn-preset" data-preset="3" id="preset-3" type="button">
+              <span class="preset-name" id="preset-name-3">Warm Brown</span>
+            </button>
+            <button class="btn-preset" data-preset="4" id="preset-4" type="button">
+              <span class="preset-name" id="preset-name-4">Slot 4</span>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- RIGHT / STACK PANE: 1) Alarms Bubble, 2) Ambient Auto-Off Bubble, 3) Sound Volumes & Options Bubble -->
+      <section class="pane pane-studio" id="alarms-studio-section">
+
+        <!-- BUBBLE 2: Dedicated Smart Alarms Card (Ahead of Ambient & Dials) -->
+        <div class="glass-card alarms-dedicated-card" id="alarms-card">
+          <div class="alarms-card-header">
+            <div class="alarms-title-wrap">
+              <div class="alarms-title-row">
+                <h2 class="section-bubble-title">Alarms</h2>
+                <span class="tab-count-badge" id="alarms-count-badge">0</span>
+              </div>
+              <div class="alarms-lead" id="alarms-countdown-lead">Wake with rising melody, custom song, or ambient silence</div>
+            </div>
+            <button class="btn-primary-add" id="btn-add-alarm" type="button">
+              <span>+ New Alarm</span>
+            </button>
+          </div>
+
+          <div class="alarms-list" id="alarms-list">
+            <!-- Populated dynamically -->
+          </div>
+        </div>
+
+        <!-- BUBBLE 3: Dedicated Ambient Auto-Off Card -->
+        <div class="glass-card ambient-dedicated-card" id="ambient-timer-card">
+          <div class="presets-header">
+            <div class="alarms-title-row">
+              <h2 class="section-bubble-title">Ambient Auto-Off</h2>
+            </div>
+            <span class="timer-live-badge" id="timer-badge" style="display:none;">30:00</span>
+          </div>
+          <div class="timer-chips-compact">
+            <button class="chip" data-time="15" type="button">15m</button>
+            <button class="chip" data-time="30" type="button">30m</button>
+            <button class="chip" data-time="45" type="button">45m</button>
+            <button class="chip" data-time="60" type="button">1h</button>
+            <button class="chip" data-time="120" type="button">2h</button>
+            <button class="chip" data-time="480" type="button">8h</button>
+            <button class="chip" id="btn-custom-timer-toggle" type="button">Custom</button>
+            <button class="chip chip-cancel" id="btn-cancel-timer" type="button" style="display:none;">Off</button>
+          </div>
+          <div class="custom-timer-inline" id="custom-timer-inline" style="display:none;">
+            <span class="custom-timer-label">Minutes:</span>
+            <input type="number" id="input-custom-timer-mins" class="form-input custom-mins-input" min="1" max="720" value="25">
+            <button type="button" class="btn-primary-sm" id="btn-start-custom-timer">Start</button>
+          </div>
+        </div>
+
+        <!-- BUBBLE 4: Separate Bottom Card for Individual Sound Volumes & Options -->
+        <div class="glass-card studio-tabs-card" id="studio-tabs-card">
+          <div class="studio-tab-bar tabs-2" role="tablist">
+            <button class="studio-tab active" data-tab="dials" role="tab" aria-selected="true">
+              <span>Sound Volumes</span>
+            </button>
+            <button class="studio-tab" data-tab="settings" role="tab" aria-selected="false">
+              <span>Options</span>
+            </button>
+          </div>
+
+          <!-- TAB 1 (DEFAULT): Individual Sound Volume Dials + Master EQ -->
+          <div class="tab-panel active" id="tab-dials">
+            <div class="panel-top-note">
+              <span>Turn up or mute individual sounds to blend any combination (e.g. <strong>Ocean + Brown</strong>).</span>
+              <button class="btn-ghost-sm" id="btn-reset-dials">Reset Volumes</button>
+            </div>
+
+            <div class="rotary-grid" id="rotary-grid">
+              <div class="rotary-unit" data-sound="white" data-color="#f8fafc">
+                <div class="rotary-dial" tabindex="0" role="slider" aria-label="White Noise Layer Dial">
+                  <svg class="rotary-svg" viewBox="0 0 100 100">
+                    <circle class="dial-track" cx="50" cy="50" r="40" stroke-dasharray="188.5 251.3" stroke-dashoffset="0"></circle>
+                    <circle class="dial-orb-meter" cx="50" cy="50" r="45" stroke-dasharray="0 283"></circle>
+                    <circle class="dial-fill" cx="50" cy="50" r="40" stroke="#94a3b8" stroke-dasharray="0 251.3"></circle>
+                  </svg>
+                  <div class="knob-cap">
+                    <div class="knob-indicator"></div>
+                  </div>
+                  <div class="dial-pct">+0%</div>
+                </div>
+                <div class="rotary-footer">
+                  <span class="rotary-name">White</span>
+                  <button class="btn-mute-channel" data-mute="white" title="Mute White Noise">On</button>
+                </div>
+              </div>
+
+              <div class="rotary-unit" data-sound="pink" data-color="#f472b6">
+                <div class="rotary-dial" tabindex="0" role="slider" aria-label="Pink Noise Layer Dial">
+                  <svg class="rotary-svg" viewBox="0 0 100 100">
+                    <circle class="dial-track" cx="50" cy="50" r="40" stroke-dasharray="188.5 251.3"></circle>
+                    <circle class="dial-orb-meter" cx="50" cy="50" r="45" stroke-dasharray="0 283"></circle>
+                    <circle class="dial-fill" cx="50" cy="50" r="40" stroke="#f472b6" stroke-dasharray="0 251.3"></circle>
+                  </svg>
+                  <div class="knob-cap">
+                    <div class="knob-indicator"></div>
+                  </div>
+                  <div class="dial-pct">+0%</div>
+                </div>
+                <div class="rotary-footer">
+                  <span class="rotary-name">Pink</span>
+                  <button class="btn-mute-channel" data-mute="pink" title="Mute Pink Noise">On</button>
+                </div>
+              </div>
+
+              <div class="rotary-unit" data-sound="brown" data-color="#f59e0b">
+                <div class="rotary-dial" tabindex="0" role="slider" aria-label="Brown Noise Layer Dial">
+                  <svg class="rotary-svg" viewBox="0 0 100 100">
+                    <circle class="dial-track" cx="50" cy="50" r="40" stroke-dasharray="188.5 251.3"></circle>
+                    <circle class="dial-orb-meter" cx="50" cy="50" r="45" stroke-dasharray="0 283"></circle>
+                    <circle class="dial-fill" cx="50" cy="50" r="40" stroke="#f59e0b" stroke-dasharray="0 251.3"></circle>
+                  </svg>
+                  <div class="knob-cap">
+                    <div class="knob-indicator"></div>
+                  </div>
+                  <div class="dial-pct">+0%</div>
+                </div>
+                <div class="rotary-footer">
+                  <span class="rotary-name">Brown</span>
+                  <button class="btn-mute-channel" data-mute="brown" title="Mute Brown Noise">On</button>
+                </div>
+              </div>
+
+              <div class="rotary-unit" data-sound="rain" data-color="#06b6d4">
+                <div class="rotary-dial" tabindex="0" role="slider" aria-label="Rain Layer Dial">
+                  <svg class="rotary-svg" viewBox="0 0 100 100">
+                    <circle class="dial-track" cx="50" cy="50" r="40" stroke-dasharray="188.5 251.3"></circle>
+                    <circle class="dial-orb-meter" cx="50" cy="50" r="45" stroke-dasharray="0 283"></circle>
+                    <circle class="dial-fill" cx="50" cy="50" r="40" stroke="#06b6d4" stroke-dasharray="0 251.3"></circle>
+                  </svg>
+                  <div class="knob-cap">
+                    <div class="knob-indicator"></div>
+                  </div>
+                  <div class="dial-pct">+0%</div>
+                </div>
+                <div class="rotary-footer">
+                  <span class="rotary-name">Rain</span>
+                  <button class="btn-mute-channel" data-mute="rain" title="Mute Rain">On</button>
+                </div>
+              </div>
+
+              <div class="rotary-unit" data-sound="wind" data-color="#10b981">
+                <div class="rotary-dial" tabindex="0" role="slider" aria-label="Wind Layer Dial">
+                  <svg class="rotary-svg" viewBox="0 0 100 100">
+                    <circle class="dial-track" cx="50" cy="50" r="40" stroke-dasharray="188.5 251.3"></circle>
+                    <circle class="dial-orb-meter" cx="50" cy="50" r="45" stroke-dasharray="0 283"></circle>
+                    <circle class="dial-fill" cx="50" cy="50" r="40" stroke="#10b981" stroke-dasharray="0 251.3"></circle>
+                  </svg>
+                  <div class="knob-cap">
+                    <div class="knob-indicator"></div>
+                  </div>
+                  <div class="dial-pct">+0%</div>
+                </div>
+                <div class="rotary-footer">
+                  <span class="rotary-name">Wind</span>
+                  <button class="btn-mute-channel" data-mute="wind" title="Mute Wind">On</button>
+                </div>
+              </div>
+
+              <div class="rotary-unit" data-sound="ocean" data-color="#3b82f6">
+                <div class="rotary-dial" tabindex="0" role="slider" aria-label="Ocean Waves Layer Dial">
+                  <svg class="rotary-svg" viewBox="0 0 100 100">
+                    <circle class="dial-track" cx="50" cy="50" r="40" stroke-dasharray="188.5 251.3"></circle>
+                    <circle class="dial-orb-meter" cx="50" cy="50" r="45" stroke-dasharray="0 283"></circle>
+                    <circle class="dial-fill" cx="50" cy="50" r="40" stroke="#3b82f6" stroke-dasharray="0 251.3"></circle>
+                  </svg>
+                  <div class="knob-cap">
+                    <div class="knob-indicator"></div>
+                  </div>
+                  <div class="dial-pct">+0%</div>
+                </div>
+                <div class="rotary-footer">
+                  <span class="rotary-name">Ocean</span>
+                  <button class="btn-mute-channel" data-mute="ocean" title="Mute Ocean">On</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Compact Master Warmth EQ (per-sound character sliders now live directly on the 6 diagram nodes!) -->
+            <div class="master-eq-compact">
+              <div class="slider-group">
+                <div class="slider-header">
+                  <span>Master Bass</span>
+                  <span class="slider-val" id="bass-val">Flat</span>
+                </div>
+                <input type="range" id="slider-bass" class="aura-slider" min="-10" max="10" step="1" value="0">
+              </div>
+              <div class="slider-group">
+                <div class="slider-header">
+                  <span>Master Treble</span>
+                  <span class="slider-val" id="treble-val">Flat</span>
+                </div>
+                <input type="range" id="slider-treble" class="aura-slider" min="-12" max="8" step="1" value="0">
+              </div>
+            </div>
+          </div>
+
+          <!-- TAB 3: Settings, App Preferences & About -->
+          <div class="tab-panel" id="tab-settings">
+            <div class="settings-stack">
+
+              <!-- Appearance / Theme Mode -->
+              <div class="settings-section">
+                <div class="settings-section-title">Appearance</div>
+                <div class="segmented-control seg-3" id="theme-segmented">
+                  <button type="button" class="seg-btn" data-theme-choice="light">Light</button>
+                  <button type="button" class="seg-btn active" data-theme-choice="dark">Dark</button>
+                  <button type="button" class="seg-btn" data-theme-choice="dim">OLED Dim</button>
+                </div>
+                <div class="settings-hint">OLED Dim removes blue light and uses true black for dark bedrooms.</div>
+              </div>
+
+              <!-- Everyday App Preferences -->
+              <div class="settings-section">
+                <div class="settings-section-title">Preferences</div>
+
+                <div class="setting-item-row">
+                  <div>
+                    <div class="setting-name">24-Hour Clock</div>
+                    <div class="setting-desc">Display 24-hour military time across clock and alarms</div>
+                  </div>
+                  <label class="switch">
+                    <input type="checkbox" id="pref-24h">
+                    <span class="switch-slider"></span>
+                  </label>
+                </div>
+
+                <div class="setting-item-row">
+                  <div>
+                    <div class="setting-name">Keep Screen Awake While Playing</div>
+                    <div class="setting-desc">Prevents tablet/phone screen timeout during active playback</div>
+                  </div>
+                  <label class="switch">
+                    <input type="checkbox" id="pref-keep-awake" checked>
+                    <span class="switch-slider"></span>
+                  </label>
+                </div>
+
+                <div class="setting-item-row">
+                  <div>
+                    <div class="setting-name">Tactile Haptic Feedback</div>
+                    <div class="setting-desc">Subtle vibration ticks on rotary dials, buttons, and alarms</div>
+                  </div>
+                  <label class="switch">
+                    <input type="checkbox" id="pref-haptics" checked>
+                    <span class="switch-slider"></span>
+                  </label>
+                </div>
+
+                <div class="setting-item-row">
+                  <div>
+                    <div class="setting-name">Auto-Off Fade-Out Length</div>
+                    <div class="setting-desc">How gently ambient sound fades at the end of a sleep timer</div>
+                  </div>
+                  <select id="pref-sleep-fade" class="form-dropdown setting-select-compact">
+                    <option value="15">15 sec</option>
+                    <option value="30" selected>30 sec</option>
+                    <option value="60">1 min</option>
+                    <option value="120">2 min</option>
+                  </select>
+                </div>
+              </div>
+
+              <!-- Backup, Restore & Factory Reset -->
+              <div class="settings-section">
+                <div class="settings-section-title">Backup &amp; Data</div>
+                <div class="backup-actions-row">
+                  <button type="button" class="btn-ghost-sm" id="btn-export-data">Export Backup</button>
+                  <button type="button" class="btn-ghost-sm" id="btn-import-data">Import Backup</button>
+                  <input type="file" id="input-import-json" accept="application/json,.json" style="display:none;">
+                  <button type="button" class="btn-ghost-sm btn-danger-outline" id="btn-reset-app">Reset Defaults</button>
+                </div>
+              </div>
+
+              <!-- Small About AURA Section -->
+              <div class="about-card">
+                <div class="about-header">
+                  <img src="logo.svg" alt="AURA Logo" width="36" height="36" class="about-logo">
+                  <div>
+                    <div class="about-title">AURA <span class="version-pill">v4.5</span></div>
+                    <div class="about-tagline">Procedural Soundscape Blender &amp; Smart Alarm</div>
+                  </div>
+                </div>
+                <p class="about-copy">
+                  AURA synthesizes all six ambient soundscapes and wake instruments procedurally in real time using the Web Audio API &mdash; delivering seamless, zero-loop-click audio that runs 100% offline with zero ads, subscriptions, or data collection.
+                </p>
+                <div class="about-badges-row">
+                  <span class="about-pill">Offline-First</span>
+                  <span class="about-pill">Real-Time DSP</span>
+                  <span class="about-pill">Tablet &amp; Phone Ready</span>
+                </div>
+              </div>
+
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- BEDSIDE NIGHTSTAND OLED OVERLAY -->
+  <div id="nightstand-overlay" class="nightstand-overlay" aria-hidden="true">
+    <div class="nightstand-inner" id="nightstand-inner">
+      <div class="nightstand-top-bar">
+        <div class="nightstand-alarm-pill" id="nightstand-alarm-pill">No Alarm Set</div>
+        <button class="btn-nightstand-exit" id="btn-exit-nightstand">Exit Nightstand</button>
+      </div>
+
+      <div class="nightstand-clock-wrap">
+        <div class="nightstand-time" id="nightstand-time">10:42</div>
+        <div class="nightstand-ampm" id="nightstand-ampm">PM</div>
+      </div>
+      <div class="nightstand-date" id="nightstand-date">Monday, December 14</div>
+
+      <div class="nightstand-controls">
+        <button class="btn-nightstand-play" id="btn-nightstand-play">Pause Ambient</button>
+        <div class="nightstand-dim-row">
+          <span>Brightness</span>
+          <input type="range" id="nightstand-dimmer" class="aura-slider" min="12" max="100" value="45">
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ADD / EDIT ALARM MODAL (Centered Dialog on Tablet, Bottom Sheet on Phone) -->
+  <div id="modal-overlay" class="modal-overlay"></div>
+  <div id="add-alarm-sheet" class="alarm-modal" role="dialog" aria-modal="true" aria-labelledby="modal-sheet-title">
+    <div class="modal-header">
+      <h3 id="modal-sheet-title">New Smart Alarm</h3>
+      <button class="btn-modal-close" id="btn-close-sheet" aria-label="Close">&times;</button>
+    </div>
+
+    <div class="modal-body">
+      <!-- Digital Drum / Stepper Time Picker -->
+      <div class="time-picker-card">
+        <div class="time-col">
+          <button type="button" class="time-step-btn" data-step="hour-up">&#9650;</button>
+          <select id="alarm-hour" class="time-select" aria-label="Alarm Hour"></select>
+          <button type="button" class="time-step-btn" data-step="hour-down">&#9660;</button>
+        </div>
+        <div class="time-colon">:</div>
+        <div class="time-col">
+          <button type="button" class="time-step-btn" data-step="min-up">&#9650;</button>
+          <select id="alarm-minute" class="time-select" aria-label="Alarm Minute"></select>
+          <button type="button" class="time-step-btn" data-step="min-down">&#9660;</button>
+        </div>
+        <div class="ampm-col">
+          <button type="button" class="ampm-btn active" id="btn-ampm-am">AM</button>
+          <button type="button" class="ampm-btn" id="btn-ampm-pm">PM</button>
+        </div>
+      </div>
+
+      <!-- Label -->
+      <div class="form-row">
+        <label class="form-label" for="alarm-label">Label</label>
+        <input type="text" id="alarm-label" class="form-input" placeholder="Morning Wake, Nap, Focus..." maxlength="28">
+      </div>
+
+      <!-- Repeat Days -->
+      <div class="form-row">
+        <label class="form-label">Repeat Days <span class="label-sub">(leave empty for one-time)</span></label>
+        <div class="days-row">
+          <button type="button" class="alarm-day" data-day="0">S</button>
+          <button type="button" class="alarm-day" data-day="1">M</button>
+          <button type="button" class="alarm-day" data-day="2">T</button>
+          <button type="button" class="alarm-day" data-day="3">W</button>
+          <button type="button" class="alarm-day" data-day="4">T</button>
+          <button type="button" class="alarm-day" data-day="5">F</button>
+          <button type="button" class="alarm-day" data-day="6">S</button>
+        </div>
+      </div>
+
+      <!-- Wake Mode: 3 Clear Smart Behaviors -->
+      <div class="form-row">
+        <label class="form-label">Alarm Behavior</label>
+        <div class="segmented-control seg-3" id="alarm-action-seg">
+          <button type="button" class="seg-btn active" data-action="melody">Stop Noise + Sound</button>
+          <button type="button" class="seg-btn" data-action="twostage">Silence &rarr; Backup</button>
+          <button type="button" class="seg-btn" data-action="silence">Silence Only</button>
+        </div>
+        <div class="behavior-explainer" id="behavior-explainer">
+          Fades out background noise so your wake melody or audio file plays clearly.
+        </div>
+      </div>
+
+      <!-- Two-Stage Delay Option (Shown when "Silence -> Backup" is active) -->
+      <div class="form-row" id="twostage-options-row" style="display:none;">
+        <label class="form-label" for="alarm-stage-delay">Quiet Window Before Backup Sound Starts</label>
+        <select id="alarm-stage-delay" class="form-dropdown">
+          <option value="1">1 Minute of silence first (immediate sound if noise was already off)</option>
+          <option value="2" selected>2 Minutes of silence first (immediate sound if noise was already off)</option>
+          <option value="5">5 Minutes of silence first (immediate sound if noise was already off)</option>
+        </select>
+      </div>
+
+      <!-- Silence-Only Smart Fallback Option -->
+      <div class="form-row" id="silence-fallback-row" style="display:none;">
+        <label class="inline-check-row">
+          <input type="checkbox" id="alarm-silence-fallback" checked>
+          <span><strong>Smart Safeguard:</strong> Play backup sound if ambient noise was already off (recommended for 2nd alarms)</span>
+        </label>
+      </div>
+
+      <!-- Wake Sound, Custom Phone/Tablet File Picker & Crescendo -->
+      <div class="sound-config-card" id="melody-options-row">
+        <div class="form-row">
+          <div class="row-between">
+            <label class="form-label" for="alarm-sound-type">Wake Sound or Custom Audio File</label>
+            <button type="button" class="btn-pick-file" id="btn-pick-audio">+ Pick File from Device</button>
+            <input type="file" id="custom-audio-file" accept="audio/*,.mp3,.m4a,.wav,.ogg,.flac,.aac" style="display:none;">
+          </div>
+          <div class="inline-select-preview">
+            <select id="alarm-sound-type" class="form-dropdown">
+              <optgroup label="Built-In Synthesized Instruments">
+                <option value="chime">Zen Singing Bowl</option>
+                <option value="marimba">Sunrise Marimba</option>
+                <option value="harp">Celestial Harp</option>
+                <option value="beep">Classic Pulse Alarm</option>
+              </optgroup>
+              <optgroup label="My Device Audio Files" id="custom-audio-optgroup" style="display:none;"></optgroup>
+            </select>
+            <button type="button" class="btn-preview-sound" id="btn-preview-chime">Preview</button>
+          </div>
+          <div class="custom-file-hint" id="custom-file-status" style="display:none;"></div>
+        </div>
+
+        <div class="form-grid-2">
+          <div class="form-row">
+            <label class="form-label" for="alarm-fade-seconds">Volume Crescendo (Fade-In)</label>
+            <select id="alarm-fade-seconds" class="form-dropdown">
+              <option value="2">Instant Full Volume (2s)</option>
+              <option value="15">Quick Rise (15 sec)</option>
+              <option value="30">Gentle Rise (30 sec)</option>
+              <option value="60" selected>Slow Crescendo (1 min)</option>
+              <option value="180">Gradual Crescendo (3 min)</option>
+              <option value="300">Deep Wake Crescendo (5 min)</option>
+            </select>
+          </div>
+
+          <div class="form-row">
+            <div class="row-between">
+              <label class="form-label" for="alarm-max-volume">Peak Volume</label>
+              <span class="label-val-accent" id="alarm-max-vol-label">95%</span>
+            </div>
+            <input type="range" id="alarm-max-volume" class="aura-slider" min="25" max="100" value="95">
+          </div>
+        </div>
+
+        <div class="form-row" id="ambient-behavior-subrow">
+          <label class="form-label" for="alarm-ambient-handling">When Alarm Rings, Background Noise Should:</label>
+          <select id="alarm-ambient-handling" class="form-dropdown">
+            <option value="stop" selected>Fade Out &amp; Stop Completely (Clearest Wake Sound)</option>
+            <option value="duck">Duck Quietly Under Melody (12% background)</option>
+            <option value="keep">Keep Playing at Current Level</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Wake-Up Light Studio Settings -->
+      <div class="sound-config-card wakeup-light-card">
+        <div class="row-between">
+          <label class="form-label">Wake-Up Light (Screen Sunrise)</label>
+          <button type="button" class="btn-preview-light" id="btn-preview-light">Preview Light (5s)</button>
+        </div>
+
+        <div class="form-grid-2">
+          <div class="form-row">
+            <label class="form-label" for="alarm-light-lead">Start Brightening</label>
+            <select id="alarm-light-lead" class="form-dropdown">
+              <option value="0">Off (No Wake Light)</option>
+              <option value="5">5 min before alarm</option>
+              <option value="10">10 min before alarm</option>
+              <option value="15" selected>15 min before alarm</option>
+              <option value="20">20 min before alarm</option>
+              <option value="30">30 min before alarm</option>
+            </select>
+          </div>
+
+          <div class="form-row" id="light-theme-wrap">
+            <label class="form-label" for="alarm-light-theme">Light Color Palette</label>
+            <select id="alarm-light-theme" class="form-dropdown">
+              <option value="sunrise" selected>Warm Sunrise (Indigo &rarr; Amber &rarr; Gold)</option>
+              <option value="daylight">Pure Daylight (Crisp Bright White)</option>
+              <option value="ember">Ember Candle (Soft Crimson &rarr; Peach)</option>
+              <option value="ocean">Ocean Dawn (Navy &rarr; Violet &rarr; Sky Gold)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-row" id="light-brightness-wrap">
+          <div class="row-between">
+            <label class="form-label" for="alarm-light-brightness">Peak Screen Brightness</label>
+            <span class="label-val-accent" id="alarm-light-bright-label">100%</span>
+          </div>
+          <input type="range" id="alarm-light-brightness" class="aura-slider" min="30" max="100" value="100">
+        </div>
+      </div>
+
+      <!-- Wake-Up Mission & Snooze -->
+      <div class="form-grid-2">
+        <div class="form-row">
+          <label class="form-label">Dismiss Mission</label>
+          <div class="segmented-control seg-4" id="alarm-challenge-seg">
+            <button type="button" class="seg-btn active" data-challenge="none">None</button>
+            <button type="button" class="seg-btn" data-challenge="math">Math</button>
+            <button type="button" class="seg-btn" data-challenge="sequence">Pattern</button>
+            <button type="button" class="seg-btn" data-challenge="shake">Shake</button>
+          </div>
+        </div>
+
+        <div class="form-row">
+          <label class="form-label" for="alarm-snooze-length">Snooze Length</label>
+          <select id="alarm-snooze-length" class="form-dropdown">
+            <option value="5">5 Minutes</option>
+            <option value="9" selected>9 Minutes</option>
+            <option value="15">15 Minutes</option>
+            <option value="0">Disabled (No Snooze)</option>
+          </select>
+        </div>
+      </div>
+    </div>
+
+    <div class="modal-footer">
+      <button type="button" class="btn-save-alarm" id="btn-save-alarm">Save Alarm</button>
+    </div>
+  </div>
+
+  <!-- FULLSCREEN TRIGGERED ALARM & WAKE CHALLENGE OVERLAY -->
+  <div id="alarm-overlay" class="alarm-overlay" aria-hidden="true">
+    <div class="alarm-ringing-card">
+      <div class="alarm-ring-badge" id="overlay-alarm-label">ALARM</div>
+      <div class="overlay-time" id="overlay-alarm-time">7:00 AM</div>
+      <div class="crescendo-pill" id="overlay-crescendo-pill" style="display:none;">Volume rising: 10% &rarr; 95%</div>
+      <div class="overlay-instruction" id="overlay-challenge-instruction">Complete mission to dismiss</div>
+
+      <!-- Challenge 1: Mental Math -->
+      <div class="challenge-box" id="challenge-math">
+        <div class="challenge-progress-pill" id="math-status">Problem 1 of 3</div>
+        <div class="math-equation-row">
+          <span id="math-expr">18 + 27</span>
+          <span>=</span>
+          <span class="math-answer-box" id="math-input-display">?</span>
+        </div>
+        <div class="keypad">
+          <button type="button" class="btn-key" data-val="1">1</button>
+          <button type="button" class="btn-key" data-val="2">2</button>
+          <button type="button" class="btn-key" data-val="3">3</button>
+          <button type="button" class="btn-key" data-val="4">4</button>
+          <button type="button" class="btn-key" data-val="5">5</button>
+          <button type="button" class="btn-key" data-val="6">6</button>
+          <button type="button" class="btn-key" data-val="7">7</button>
+          <button type="button" class="btn-key" data-val="8">8</button>
+          <button type="button" class="btn-key" data-val="9">9</button>
+          <button type="button" class="btn-key key-alt" data-val="clear">CLR</button>
+          <button type="button" class="btn-key" data-val="0">0</button>
+          <button type="button" class="btn-key key-enter" data-val="enter">OK</button>
+        </div>
+      </div>
+
+      <!-- Challenge 2: Memory Pattern Sequence -->
+      <div class="challenge-box" id="challenge-sequence">
+        <div class="sequence-top-row">
+          <div class="challenge-progress-pill" id="sequence-status">Tap Show Pattern when ready</div>
+          <button type="button" class="btn-replay-sequence" id="btn-replay-sequence">Show Pattern</button>
+        </div>
+        <div class="sequence-grid" id="sequence-grid">
+          <button type="button" class="seq-pad" data-idx="0"></button>
+          <button type="button" class="seq-pad" data-idx="1"></button>
+          <button type="button" class="seq-pad" data-idx="2"></button>
+          <button type="button" class="seq-pad" data-idx="3"></button>
+          <button type="button" class="seq-pad" data-idx="4"></button>
+          <button type="button" class="seq-pad" data-idx="5"></button>
+          <button type="button" class="seq-pad" data-idx="6"></button>
+          <button type="button" class="seq-pad" data-idx="7"></button>
+          <button type="button" class="seq-pad" data-idx="8"></button>
+        </div>
+      </div>
+
+      <!-- Challenge 3: Shake Device (with Mounted-Tablet Rapid Tap backup) -->
+      <div class="challenge-box" id="challenge-shake">
+        <div class="challenge-progress-pill">Motion Wake Mission</div>
+        <div class="shake-orb" id="shake-visualizer">
+          <span id="shake-count">0 / 25</span>
+        </div>
+        <div class="shake-sub">Shake your phone/tablet firmly — or tap the orb rapidly if docked on a stand</div>
+        <div class="progress-track">
+          <div class="progress-fill" id="shake-progress"></div>
+        </div>
+      </div>
+
+      <!-- Snooze & Dismiss Actions -->
+      <div class="overlay-actions">
+        <button type="button" class="btn-snooze" id="btn-overlay-snooze">Snooze (9m)</button>
+        <button type="button" class="btn-dismiss" id="btn-overlay-dismiss">Dismiss Alarm</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Non-Intrusive Floating Toast Bar -->
+  <div id="app-toast" class="app-toast" role="status" aria-live="polite">
+    <span id="app-toast-msg">Alarm saved</span>
+    <button type="button" id="app-toast-action" class="app-toast-action" style="display:none;">Rename</button>
+  </div>
+
+  <script src="audio.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

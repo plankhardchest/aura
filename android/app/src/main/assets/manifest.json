@@ -1,0 +1,18 @@
+{
+  "short_name": "AURA",
+  "name": "AURA: Soundscape Blender & Smart Alarm",
+  "description": "Procedural ambient sound blender with rotary fine-tuning dials, nightstand mode, and wake-up challenges.",
+  "icons": [
+    {
+      "src": "logo.svg",
+      "type": "image/svg+xml",
+      "sizes": "any",
+      "purpose": "any maskable"
+    }
+  ],
+  "start_url": "./index.html",
+  "background_color": "#07090e",
+  "theme_color": "#07090e",
+  "display": "standalone",
+  "orientation": "any"
+}
